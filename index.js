@@ -40,7 +40,9 @@ async function run() {
     // Send a ping to confirm a successful connection
 
     const eventCollection = client.db("social_service").collection("services_events");
-    
+    const joinedCollection = client.db("social_service").collection("joined_events");
+
+
     app.get('/events', async (req, res) => {
       const query = {};
       const cursor = eventCollection.find(query);
@@ -54,6 +56,8 @@ async function run() {
       const result = await eventCollection.insertOne(event);
       res.send(result);
     });
+
+   
 
     app.get('/events/upcoming', async (req, res) => {
         const now = new Date();
@@ -81,6 +85,22 @@ async function run() {
         const id = req.params.id;
         const event = await eventCollection.findOne({ _id: new ObjectId(id) });
         res.send(event);
+    });
+
+    
+
+    app.post('/joined-events', async (req, res) => {
+        const joinData = req.body;
+        const result = await joinedCollection.insertOne(joinData);
+        res.send(result);
+    });
+
+
+     app.get('/joined-events',async (req, res) => {
+        const query = {};
+        const cursor = joinedCollection.find(query);
+        const events = await cursor.toArray();
+        res.send(events);
     });
 
    await client.db("admin").command({ ping: 1 });
