@@ -54,12 +54,34 @@ async function run() {
       const result = await eventCollection.insertOne(event);
       res.send(result);
     });
-   
-    await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
+
+    app.get('/events/upcoming', async (req, res) => {
+        const now = new Date();
+
+        const events = await eventCollection.aggregate([
+            {
+            $addFields: {
+                eventDate: { $toDate: "$date" } // Convert string to Date
+            }
+            },
+            {
+            $match: {
+                eventDate: { $gt: now }
+            }
+            },
+            {
+            $sort: { eventDate: 1 } // Optional: Sort by date ascending
+            }
+        ]).toArray();
+
+        res.send(events);
+    });
+
+   await client.db("admin").command({ ping: 1 });
+   console.log("Pinged your deployment. You successfully connected to MongoDB!");
   } finally {
     // Ensures that the client will close when you finish/error
-    
+    // await client.close();
   }
 }
 run().catch(console.dir);
