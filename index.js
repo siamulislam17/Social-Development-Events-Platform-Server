@@ -4,7 +4,7 @@ const app = express()
 const cors     = require('cors');
 const port = process.env.PORT || 3000;
 const mongoose = require('mongoose');
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 
 
 
@@ -75,6 +75,12 @@ async function run() {
         ]).toArray();
 
         res.send(events);
+    });
+
+    app.get('/events/:id', async (req, res) => {
+        const id = req.params.id;
+        const event = await eventCollection.findOne({ _id: new ObjectId(id) });
+        res.send(event);
     });
 
    await client.db("admin").command({ ping: 1 });
