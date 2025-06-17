@@ -81,50 +81,70 @@ async function run() {
         res.send(events);
     });
 
+
+        //get based on  email
     app.get('/events/upcoming/:email', async (req, res) => {
-  const email = req.params.email;
-  const now = new Date();
+      const email = req.params.email;
+      const now = new Date();
 
-  console.log('Email param:', email);
+      
 
-  const events = await eventCollection.aggregate([
-    {
-      $addFields: {
-        eventDate: { $toDate: "$date" }
-      }
-    },
-    {
-      $match: {
-        creatorEmail: email,  // or userEmail based on your data
-        eventDate: { $gt: now }
-      }
-    },
-    {
-      $sort: { eventDate: 1 }
-    }
-  ]).toArray();
+      const events = await eventCollection.aggregate([
+        {
+          $addFields: {
+            eventDate: { $toDate: "$date" }
+          }
+        },
+        {
+          $match: {
+            creatorEmail: email,  // or userEmail based on your data
+            eventDate: { $gt: now }
+          }
+        },
+        {
+          $sort: { eventDate: 1 }
+        }
+      ]).toArray();
 
-  console.log('Filtered Events:', events);
+      
 
-  res.send(events);
-});
+      res.send(events);
+    });
 
-
+      //get event based on id
     app.get('/events/:id', async (req, res) => {
         const id = req.params.id;
         const event = await eventCollection.findOne({ _id: new ObjectId(id) });
         res.send(event);
     });
 
-    
+    app.put('/events/:id', async (req, res) => {
+        const id = req.params.id;
+        const updatedEvent = req.body;
+        const query = { _id: new ObjectId(id) };
+        
+        const updateDoc = {
+            $set: {
+                title: updatedEvent.title,
+                description: updatedEvent.description,
+                date: updatedEvent.date,
+                location: updatedEvent.location,
+                creatorEmail: updatedEvent.creatorEmail
+            }
+        };
+        const result = await eventCollection.updateOne(query, updateDoc);
+        res.send(result);
+    })
 
+    
+    //joined event post
     app.post('/joined-events', async (req, res) => {
         const joinData = req.body;
         const result = await joinedCollection.insertOne(joinData);
         res.send(result);
     });
 
-
+    //joined event get
     app.get('/joined-events', async (req, res) => {
         const userEmail = req.query.email;
 
