@@ -5,7 +5,7 @@ const cors     = require('cors');
 const port = process.env.PORT || 3000;
 const mongoose = require('mongoose');
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-
+const admin = require('firebase-admin');
 
 
 
@@ -14,8 +14,35 @@ app.use(cors());
 app.use(express.json());
 
 
+//firebase token functionality
+const serviceAccount = require('./social-development-event-f45ac-firebase-adminsdk-fbsvc-abb89bb175.json');
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+// token checker middleware
+const verifyFirebaseToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  
+console.log('Authorization header:', req.headers.authorization);
+  if (!authHeader?.startsWith('Bearer ')) {
+    return res.status(401).send({ message: 'Unauthorized: No token provided' });
+  }
+
+  const token = authHeader.split(' ')[1];
+
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    req.user = decoded; // attach user data to req
+    next(); // allow request to continue
+  } catch (error) {
+    return res.status(403).send({ message: 'Forbidden: Invalid token' });
+  }
+};
 
 
+//mongodb connection
 const uri = `mongodb+srv://${process.env.user_db_username}:${process.env.user_db_password}@cluster0.jbqxasg.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 
@@ -50,7 +77,7 @@ async function run() {
       res.send(events);
     });
 
-    app.post('/events', async (req, res) => {
+    app.post('/events',verifyFirebaseToken, async (req, res) => {
       const event = req.body;
       console.log(event);
       const result = await eventCollection.insertOne(event);
@@ -83,12 +110,9 @@ async function run() {
 
 
         //get based on  email
-    app.get('/events/upcoming/:email', async (req, res) => {
+    app.get('/events/upcoming/:email',verifyFirebaseToken, async (req, res) => {
       const email = req.params.email;
       const now = new Date();
-
-      
-
       const events = await eventCollection.aggregate([
         {
           $addFields: {
@@ -97,7 +121,7 @@ async function run() {
         },
         {
           $match: {
-            creatorEmail: email,  // or userEmail based on your data
+            creatorEmail: email,  
             eventDate: { $gt: now }
           }
         },
@@ -112,13 +136,15 @@ async function run() {
     });
 
       //get event based on id
-    app.get('/events/:id', async (req, res) => {
+    app.get('/events/:id', verifyFirebaseToken, async (req, res) => {
         const id = req.params.id;
+
+        // console.log('req geaders', req.headers)///////////////////////
         const event = await eventCollection.findOne({ _id: new ObjectId(id) });
         res.send(event);
     });
 
-    app.put('/events/:id', async (req, res) => {
+    app.put('/events/:id',verifyFirebaseToken, async (req, res) => {
         const id = req.params.id;
         const updatedEvent = req.body;
         const query = { _id: new ObjectId(id) };
@@ -138,14 +164,14 @@ async function run() {
 
     
     //joined event post
-    app.post('/joined-events', async (req, res) => {
+    app.post('/joined-events',verifyFirebaseToken, async (req, res) => {
         const joinData = req.body;
         const result = await joinedCollection.insertOne(joinData);
         res.send(result);
     });
 
     //joined event get
-    app.get('/joined-events', async (req, res) => {
+    app.get('/joined-events',verifyFirebaseToken, async (req, res) => {
         const userEmail = req.query.email;
 
         if (!userEmail) {
