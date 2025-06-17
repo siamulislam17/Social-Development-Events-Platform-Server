@@ -81,6 +81,35 @@ async function run() {
         res.send(events);
     });
 
+    app.get('/events/upcoming/:email', async (req, res) => {
+  const email = req.params.email;
+  const now = new Date();
+
+  console.log('Email param:', email);
+
+  const events = await eventCollection.aggregate([
+    {
+      $addFields: {
+        eventDate: { $toDate: "$date" }
+      }
+    },
+    {
+      $match: {
+        creatorEmail: email,  // or userEmail based on your data
+        eventDate: { $gt: now }
+      }
+    },
+    {
+      $sort: { eventDate: 1 }
+    }
+  ]).toArray();
+
+  console.log('Filtered Events:', events);
+
+  res.send(events);
+});
+
+
     app.get('/events/:id', async (req, res) => {
         const id = req.params.id;
         const event = await eventCollection.findOne({ _id: new ObjectId(id) });
@@ -96,12 +125,20 @@ async function run() {
     });
 
 
-     app.get('/joined-events',async (req, res) => {
-        const query = {};
+    app.get('/joined-events', async (req, res) => {
+        const userEmail = req.query.email;
+
+        if (!userEmail) {
+            return res.status(400).send({ error: 'Email query parameter is required' });
+        }
+
+        const query = { userEmail: userEmail };
         const cursor = joinedCollection.find(query);
         const events = await cursor.toArray();
         res.send(events);
     });
+
+    
 
    await client.db("admin").command({ ping: 1 });
    console.log("Pinged your deployment. You successfully connected to MongoDB!");
